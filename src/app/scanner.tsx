@@ -1,0 +1,262 @@
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useState } from 'react';
+import {
+    ActivityIndicator,
+    Button,
+    Image,
+    StyleSheet,
+    Text,
+    View,
+} from 'react-native';
+
+export default function ScannerScreen() {
+  const [permission, requestPermission] = useCameraPermissions();
+  const [scanned, setScanned] = useState(false);
+  const [barcode, setBarcode] = useState('');
+  const [product, setProduct] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  async function lookupFood(scannedBarcode: string) {
+    try {
+      setLoading(true);
+      setError('');
+      setProduct(null);
+
+      const response = await fetch(
+        `https://world.openfoodfacts.org/api/v2/product/${scannedBarcode}.json`
+      );
+
+      const data = await response.json();
+
+      if (data.status !== 1 || !data.product) {
+        setError('Food not found in Open Food Facts.');
+        return;
+      }
+
+      setProduct(data.product);
+    } catch (err) {
+      console.error(err);
+      setError('Something went wrong while looking up this food.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleBarcodeScanned({ data }: { data: string }) {
+    if (scanned) return;
+
+    setScanned(true);
+    setBarcode(data);
+    lookupFood(data);
+  }
+
+  function scanAgain() {
+    setScanned(false);
+    setBarcode('');
+    setProduct(null);
+    setError('');
+  }
+
+  if (!permission) {
+    return <View style={styles.container} />;
+  }
+
+  if (!permission.granted) {
+    return (
+      <View style={styles.permissionContainer}>
+        <Text style={styles.text}>
+          We need permission to use your camera.
+        </Text>
+
+        <Button title="Allow Camera" onPress={requestPermission} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      {!scanned && (
+        <>
+          <CameraView
+            style={styles.camera}
+            facing="back"
+            barcodeScannerSettings={{
+              barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'],
+            }}
+            onBarcodeScanned={handleBarcodeScanned}
+          />
+
+          <View style={styles.scanMessage}>
+            <Text style={styles.text}>
+              Point your camera at a food barcode
+            </Text>
+          </View>
+        </>
+      )}
+
+      {scanned && (
+        <View style={styles.result}>
+          <Text style={styles.barcode}>Barcode: {barcode}</Text>
+
+          {loading && (
+            <>
+              <ActivityIndicator size="large" />
+              <Text style={styles.text}>Looking up food...</Text>
+            </>
+          )}
+
+          {error !== '' && (
+            <Text style={styles.error}>{error}</Text>
+          )}
+
+          {product && (
+            <View style={styles.productCard}>
+              {product.image_front_url && (
+                <Image
+                  source={{ uri: product.image_front_url }}
+                  style={styles.productImage}
+                />
+              )}
+
+              <Text style={styles.productName}>
+                {product.product_name || 'Unknown Product'}
+              </Text>
+
+              <Text style={styles.brand}>
+                {product.brands || 'Unknown Brand'}
+              </Text>
+
+              <Text style={styles.sectionTitle}>
+                Nutrition per 100g
+              </Text>
+
+              <Text style={styles.nutrition}>
+                Calories: {product.nutriments?.['energy-kcal_100g'] ?? 'N/A'}
+              </Text>
+
+              <Text style={styles.nutrition}>
+                Protein: {product.nutriments?.proteins_100g ?? 'N/A'} g
+              </Text>
+
+              <Text style={styles.nutrition}>
+                Carbs: {product.nutriments?.carbohydrates_100g ?? 'N/A'} g
+              </Text>
+
+              <Text style={styles.nutrition}>
+                Fat: {product.nutriments?.fat_100g ?? 'N/A'} g
+              </Text>
+
+              <Text style={styles.nutrition}>
+                Fiber: {product.nutriments?.fiber_100g ?? 'N/A'} g
+              </Text>
+
+              <Text style={styles.nutrition}>
+                Sugar: {product.nutriments?.sugars_100g ?? 'N/A'} g
+              </Text>
+
+              <Text style={styles.nutrition}>
+                Sodium: {product.nutriments?.sodium_100g ?? 'N/A'} g
+              </Text>
+            </View>
+          )}
+
+          <Button title="Scan Another Food" onPress={scanAgain} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#0f172a',
+  },
+
+  permissionContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 30,
+    backgroundColor: '#0f172a',
+  },
+
+  camera: {
+    flex: 1,
+  },
+
+  scanMessage: {
+    padding: 20,
+    backgroundColor: '#0f172a',
+  },
+
+  result: {
+    flex: 1,
+    padding: 30,
+    justifyContent: 'center',
+  },
+
+  productCard: {
+    backgroundColor: '#1e293b',
+    padding: 24,
+    borderRadius: 16,
+    marginVertical: 20,
+  },
+
+  productImage: {
+    width: 140,
+    height: 140,
+    resizeMode: 'contain',
+    alignSelf: 'center',
+    marginBottom: 20,
+  },
+
+  productName: {
+    color: 'white',
+    fontSize: 26,
+    fontWeight: 'bold',
+    textAlign: 'center',
+  },
+
+  brand: {
+    color: '#94a3b8',
+    fontSize: 16,
+    textAlign: 'center',
+    marginTop: 5,
+    marginBottom: 20,
+  },
+
+  sectionTitle: {
+    color: '#22c55e',
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginBottom: 12,
+  },
+
+  nutrition: {
+    color: 'white',
+    fontSize: 17,
+    marginVertical: 4,
+  },
+
+  barcode: {
+    color: '#94a3b8',
+    textAlign: 'center',
+    marginBottom: 15,
+  },
+
+  text: {
+    color: 'white',
+    fontSize: 18,
+    textAlign: 'center',
+    marginVertical: 10,
+  },
+
+  error: {
+    color: '#ef4444',
+    fontSize: 18,
+    textAlign: 'center',
+    marginVertical: 20,
+  },
+});
