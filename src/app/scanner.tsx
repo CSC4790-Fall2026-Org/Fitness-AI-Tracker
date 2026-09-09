@@ -1,12 +1,12 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useState } from 'react';
 import {
-    ActivityIndicator,
-    Button,
-    Image,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  Button,
+  Image,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
 
 export default function ScannerScreen() {
@@ -58,6 +58,14 @@ export default function ScannerScreen() {
     setError('');
   }
 
+  function roundValue(value: any) {
+    if (value === undefined || value === null) {
+      return 'N/A';
+    }
+
+    return Math.round(Number(value) * 10) / 10;
+  }
+
   if (!permission) {
     return <View style={styles.container} />;
   }
@@ -97,17 +105,23 @@ export default function ScannerScreen() {
 
       {scanned && (
         <View style={styles.result}>
-          <Text style={styles.barcode}>Barcode: {barcode}</Text>
+          <Text style={styles.barcode}>
+            Barcode: {barcode}
+          </Text>
 
           {loading && (
             <>
               <ActivityIndicator size="large" />
-              <Text style={styles.text}>Looking up food...</Text>
+              <Text style={styles.text}>
+                Looking up food...
+              </Text>
             </>
           )}
 
           {error !== '' && (
-            <Text style={styles.error}>{error}</Text>
+            <Text style={styles.error}>
+              {error}
+            </Text>
           )}
 
           {product && (
@@ -120,48 +134,98 @@ export default function ScannerScreen() {
               )}
 
               <Text style={styles.productName}>
-                {product.product_name || 'Unknown Product'}
+                {product.product_name ||
+                  product.product_name_en ||
+                  product.generic_name ||
+                  'Unknown Product'}
               </Text>
 
               <Text style={styles.brand}>
                 {product.brands || 'Unknown Brand'}
               </Text>
 
+              <Text style={styles.servingSize}>
+                Serving Size: {product.serving_size || 'N/A'}
+              </Text>
+
               <Text style={styles.sectionTitle}>
-                Nutrition per 100g
+                Nutrition per serving
               </Text>
 
               <Text style={styles.nutrition}>
-                Calories: {product.nutriments?.['energy-kcal_100g'] ?? 'N/A'}
+                Calories:{' '}
+                {roundValue(
+                  product.nutriments?.['energy-kcal_serving']
+                )}
               </Text>
 
               <Text style={styles.nutrition}>
-                Protein: {product.nutriments?.proteins_100g ?? 'N/A'} g
+                Protein:{' '}
+                {roundValue(
+                  product.nutriments?.proteins_serving
+                )}{' '}
+                {product.nutriments?.proteins_serving != null
+                  ? 'g'
+                  : ''}
               </Text>
 
               <Text style={styles.nutrition}>
-                Carbs: {product.nutriments?.carbohydrates_100g ?? 'N/A'} g
+                Carbs:{' '}
+                {roundValue(
+                  product.nutriments?.carbohydrates_serving
+                )}{' '}
+                {product.nutriments?.carbohydrates_serving != null
+                  ? 'g'
+                  : ''}
               </Text>
 
               <Text style={styles.nutrition}>
-                Fat: {product.nutriments?.fat_100g ?? 'N/A'} g
+                Fat:{' '}
+                {roundValue(
+                  product.nutriments?.fat_serving
+                )}{' '}
+                {product.nutriments?.fat_serving != null
+                  ? 'g'
+                  : ''}
               </Text>
 
               <Text style={styles.nutrition}>
-                Fiber: {product.nutriments?.fiber_100g ?? 'N/A'} g
+                Fiber:{' '}
+                {roundValue(
+                  product.nutriments?.fiber_serving
+                )}{' '}
+                {product.nutriments?.fiber_serving != null
+                  ? 'g'
+                  : ''}
               </Text>
 
               <Text style={styles.nutrition}>
-                Sugar: {product.nutriments?.sugars_100g ?? 'N/A'} g
+                Sugar:{' '}
+                {roundValue(
+                  product.nutriments?.sugars_serving
+                )}{' '}
+                {product.nutriments?.sugars_serving != null
+                  ? 'g'
+                  : ''}
               </Text>
 
               <Text style={styles.nutrition}>
-                Sodium: {product.nutriments?.sodium_100g ?? 'N/A'} g
+                Sodium:{' '}
+                {product.nutriments?.sodium_serving != null
+                  ? `${Math.round(
+                      Number(
+                        product.nutriments.sodium_serving
+                      ) * 1000
+                    )} mg`
+                  : 'N/A'}
               </Text>
             </View>
           )}
 
-          <Button title="Scan Another Food" onPress={scanAgain} />
+          <Button
+            title="Scan Another Food"
+            onPress={scanAgain}
+          />
         </View>
       )}
     </View>
@@ -224,6 +288,13 @@ const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: 'center',
     marginTop: 5,
+    marginBottom: 8,
+  },
+
+  servingSize: {
+    color: '#cbd5e1',
+    fontSize: 16,
+    textAlign: 'center',
     marginBottom: 20,
   },
 
