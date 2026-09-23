@@ -2,19 +2,27 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Button,
   Image,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 
+import { supabase } from '../lib/supabase';
+
 export default function ScannerScreen() {
   const [permission, requestPermission] = useCameraPermissions();
+
   const [scanned, setScanned] = useState(false);
   const [barcode, setBarcode] = useState('');
   const [product, setProduct] = useState<any>(null);
+
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
 
   async function lookupFood(scannedBarcode: string) {
@@ -22,6 +30,7 @@ export default function ScannerScreen() {
       setLoading(true);
       setError('');
       setProduct(null);
+      setSaved(false);
 
       const response = await fetch(
         `https://world.openfoodfacts.org/api/v2/product/${scannedBarcode}.json`
@@ -48,6 +57,7 @@ export default function ScannerScreen() {
 
     setScanned(true);
     setBarcode(data);
+
     lookupFood(data);
   }
 
@@ -56,6 +66,7 @@ export default function ScannerScreen() {
     setBarcode('');
     setProduct(null);
     setError('');
+    setSaved(false);
   }
 
   function roundValue(value: any) {
@@ -64,6 +75,58 @@ export default function ScannerScreen() {
     }
 
     return Math.round(Number(value) * 10) / 10;
+  }
+
+  async function saveToHistory() {
+    if (!product) return;
+
+    try {
+      setSaving(true);
+
+      const { error } = await supabase.from('scan_history').insert({
+        barcode: barcode,
+        product_name:
+          product.product_name ||
+          product.product_name_en ||
+          product.generic_name ||
+          'Unknown Product',
+        brand: product.brands || 'Unknown Brand',
+        serving_size: product.serving_size || null,
+        calories:
+          product.nutriments?.['energy-kcal_serving'] ?? null,
+        protein:
+          product.nutriments?.proteins_serving ?? null,
+        carbs:
+          product.nutriments?.carbohydrates_serving ?? null,
+        fat:
+          product.nutriments?.fat_serving ?? null,
+      });
+
+      if (error) {
+        console.error(error);
+        Alert.alert(
+          'Save Failed',
+          'The scan could not be saved to history.'
+        );
+        return;
+      }
+
+      setSaved(true);
+
+      Alert.alert(
+        'Saved',
+        'This food was saved to your scan history.'
+      );
+    } catch (err) {
+      console.error(err);
+
+      Alert.alert(
+        'Save Failed',
+        'Something went wrong while saving this scan.'
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (!permission) {
@@ -77,7 +140,10 @@ export default function ScannerScreen() {
           We need permission to use your camera.
         </Text>
 
-        <Button title="Allow Camera" onPress={requestPermission} />
+        <Button
+          title="Allow Camera"
+          onPress={requestPermission}
+        />
       </View>
     );
   }
@@ -90,7 +156,12 @@ export default function ScannerScreen() {
             style={styles.camera}
             facing="back"
             barcodeScannerSettings={{
-              barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'],
+              barcodeTypes: [
+                'ean13',
+                'ean8',
+                'upc_a',
+                'upc_e',
+              ],
             }}
             onBarcodeScanned={handleBarcodeScanned}
           />
@@ -125,107 +196,144 @@ export default function ScannerScreen() {
           )}
 
           {product && (
-            <View style={styles.productCard}>
-              {product.image_front_url && (
-                <Image
-                  source={{ uri: product.image_front_url }}
-                  style={styles.productImage}
-                />
-              )}
-
-              <Text style={styles.productName}>
-                {product.product_name ||
-                  product.product_name_en ||
-                  product.generic_name ||
-                  'Unknown Product'}
-              </Text>
-
-              <Text style={styles.brand}>
-                {product.brands || 'Unknown Brand'}
-              </Text>
-
-              <Text style={styles.servingSize}>
-                Serving Size: {product.serving_size || 'N/A'}
-              </Text>
-
-              <Text style={styles.sectionTitle}>
-                Nutrition per serving
-              </Text>
-
-              <Text style={styles.nutrition}>
-                Calories:{' '}
-                {roundValue(
-                  product.nutriments?.['energy-kcal_serving']
+            <>
+              <View style={styles.productCard}>
+                {product.image_front_url && (
+                  <Image
+                    source={{
+                      uri: product.image_front_url,
+                    }}
+                    style={styles.productImage}
+                  />
                 )}
-              </Text>
 
-              <Text style={styles.nutrition}>
-                Protein:{' '}
-                {roundValue(
-                  product.nutriments?.proteins_serving
-                )}{' '}
-                {product.nutriments?.proteins_serving != null
-                  ? 'g'
-                  : ''}
-              </Text>
+                <Text style={styles.productName}>
+                  {product.product_name ||
+                    product.product_name_en ||
+                    product.generic_name ||
+                    'Unknown Product'}
+                </Text>
 
-              <Text style={styles.nutrition}>
-                Carbs:{' '}
-                {roundValue(
-                  product.nutriments?.carbohydrates_serving
-                )}{' '}
-                {product.nutriments?.carbohydrates_serving != null
-                  ? 'g'
-                  : ''}
-              </Text>
+                <Text style={styles.brand}>
+                  {product.brands || 'Unknown Brand'}
+                </Text>
 
-              <Text style={styles.nutrition}>
-                Fat:{' '}
-                {roundValue(
-                  product.nutriments?.fat_serving
-                )}{' '}
-                {product.nutriments?.fat_serving != null
-                  ? 'g'
-                  : ''}
-              </Text>
+                <Text style={styles.servingSize}>
+                  Serving Size:{' '}
+                  {product.serving_size || 'N/A'}
+                </Text>
 
-              <Text style={styles.nutrition}>
-                Fiber:{' '}
-                {roundValue(
-                  product.nutriments?.fiber_serving
-                )}{' '}
-                {product.nutriments?.fiber_serving != null
-                  ? 'g'
-                  : ''}
-              </Text>
+                <Text style={styles.sectionTitle}>
+                  Nutrition per serving
+                </Text>
 
-              <Text style={styles.nutrition}>
-                Sugar:{' '}
-                {roundValue(
-                  product.nutriments?.sugars_serving
-                )}{' '}
-                {product.nutriments?.sugars_serving != null
-                  ? 'g'
-                  : ''}
-              </Text>
+                <Text style={styles.nutrition}>
+                  Calories:{' '}
+                  {roundValue(
+                    product.nutriments?.[
+                      'energy-kcal_serving'
+                    ]
+                  )}
+                </Text>
 
-              <Text style={styles.nutrition}>
-                Sodium:{' '}
-                {product.nutriments?.sodium_serving != null
-                  ? `${Math.round(
-                      Number(
-                        product.nutriments.sodium_serving
-                      ) * 1000
-                    )} mg`
-                  : 'N/A'}
-              </Text>
-            </View>
+                <Text style={styles.nutrition}>
+                  Protein:{' '}
+                  {roundValue(
+                    product.nutriments
+                      ?.proteins_serving
+                  )}{' '}
+                  {product.nutriments
+                    ?.proteins_serving != null
+                    ? 'g'
+                    : ''}
+                </Text>
+
+                <Text style={styles.nutrition}>
+                  Carbs:{' '}
+                  {roundValue(
+                    product.nutriments
+                      ?.carbohydrates_serving
+                  )}{' '}
+                  {product.nutriments
+                    ?.carbohydrates_serving != null
+                    ? 'g'
+                    : ''}
+                </Text>
+
+                <Text style={styles.nutrition}>
+                  Fat:{' '}
+                  {roundValue(
+                    product.nutriments?.fat_serving
+                  )}{' '}
+                  {product.nutriments?.fat_serving !=
+                  null
+                    ? 'g'
+                    : ''}
+                </Text>
+
+                <Text style={styles.nutrition}>
+                  Fiber:{' '}
+                  {roundValue(
+                    product.nutriments
+                      ?.fiber_serving
+                  )}{' '}
+                  {product.nutriments
+                    ?.fiber_serving != null
+                    ? 'g'
+                    : ''}
+                </Text>
+
+                <Text style={styles.nutrition}>
+                  Sugar:{' '}
+                  {roundValue(
+                    product.nutriments
+                      ?.sugars_serving
+                  )}{' '}
+                  {product.nutriments
+                    ?.sugars_serving != null
+                    ? 'g'
+                    : ''}
+                </Text>
+
+                <Text style={styles.nutrition}>
+                  Sodium:{' '}
+                  {product.nutriments
+                    ?.sodium_serving != null
+                    ? `${Math.round(
+                        Number(
+                          product.nutriments
+                            .sodium_serving
+                        ) * 1000
+                      )} mg`
+                    : 'N/A'}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                style={[
+                  styles.saveButton,
+                  saved && styles.savedButton,
+                ]}
+                onPress={saveToHistory}
+                disabled={saving || saved}
+              >
+                <Text style={styles.saveButtonText}>
+                  {saving
+                    ? 'Saving...'
+                    : saved
+                      ? 'Saved to History'
+                      : 'Save to History'}
+                </Text>
+              </TouchableOpacity>
+            </>
           )}
 
-          <Button
-            title="Scan Another Food"
-            onPress={scanAgain}
-          />
+          <View style={styles.scanAgainButton}>
+            <Button
+              title="Scan Another Food"
+              onPress={scanAgain}
+            />
+          </View>
         </View>
       )}
     </View>
@@ -329,5 +437,27 @@ const styles = StyleSheet.create({
     fontSize: 18,
     textAlign: 'center',
     marginVertical: 20,
+  },
+
+  saveButton: {
+    backgroundColor: '#22c55e',
+    paddingVertical: 15,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+
+  savedButton: {
+    backgroundColor: '#15803d',
+  },
+
+  saveButtonText: {
+    color: 'white',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+
+  scanAgainButton: {
+    marginTop: 5,
   },
 });
