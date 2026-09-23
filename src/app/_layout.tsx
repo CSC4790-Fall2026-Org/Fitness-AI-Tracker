@@ -27,6 +27,14 @@ export default function RootLayout() {
           title: 'Scan Food',
         }}
       />
+      <Stack.Screen
+        name="profile"
+        options={{
+          title: 'My Health Profile',
+        }}
+      />
+
     </Stack>
+    
   );
 }

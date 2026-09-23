@@ -18,7 +18,17 @@ export default function HomeScreen() {
       >
         <Text style={styles.buttonText}>Scan Food</Text>
       </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.secondaryButton}
+        onPress={() => router.push('/profile')}
+      >
+        <Text style={styles.buttonText}>My Health Profile</Text>
+      </TouchableOpacity>
+
     </View>
+
+    
   );
 }
 
@@ -36,6 +46,14 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: 'white',
     marginBottom: 12,
+  },
+
+  secondaryButton: {
+  backgroundColor: '#1e293b',
+  paddingVertical: 16,
+  paddingHorizontal: 40,
+  borderRadius: 12,
+  marginTop: 16,
   },
 
   subtitle: {
