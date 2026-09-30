@@ -9,8 +9,29 @@ import {
   View,
 } from 'react-native';
 
+const API_URL = "http://10.4.8.143:3002";
 export default function HomeScreen() {
   const router = useRouter();
+
+  const askAI = async () => {
+    try {
+      const response = await fetch(`${API_URL}/api/ai`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          prompt: "Give me one short fitness tip.",
+        }),
+      });
+
+      const data = await response.json();
+
+      console.log("AI Response:", data.response);
+    } catch (error) {
+      console.error("AI Error:", error);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -56,10 +77,10 @@ export default function HomeScreen() {
             <Text style={styles.cardText}>Manage your health information.</Text>
           </TouchableOpacity>
         </View>
-
+        
         <TouchableOpacity
           style={styles.wideCard}
-          onPress={() => router.push('/insights')}
+          onPress={askAI}
         >
           <View style={styles.iconBox}>
             <Ionicons name="sparkles-outline" size={30} color="#22c55e" />
